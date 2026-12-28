@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
+import { getDisplayNameFromUser } from '@/lib/utils';
 
 import ImageDropzone from '@/components/upload/ImageDropzone';
 import ReceiptConfirmation, { ConfirmItem } from '@/components/upload/ReceiptConfirmation';
@@ -47,11 +48,14 @@ export default function UploadPage() {
 
         if (!shop) throw new Error('Default shop configuration missing');
 
+        const displayName = getDisplayNameFromUser(user);
+
         const { data: newCustomer, error: createError } = await (supabase
             .from('customers') as any)
             .insert({
                 auth_user_id: user.id,
                 email: user.email,
+                display_name: displayName || null,
                 shop_id: shop.id,
             })
             .select('id, shop_id')

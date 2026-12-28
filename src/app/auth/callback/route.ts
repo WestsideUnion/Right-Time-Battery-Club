@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
+import { getDisplayNameFromUser } from '@/lib/utils';
 
 export async function GET(request: NextRequest) {
     const { searchParams, origin } = new URL(request.url);
@@ -32,32 +33,33 @@ export async function GET(request: NextRequest) {
                     .single();
 
                 if (shop) {
-                    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                    const metadata = user.user_metadata || {};
-                    const displayName = metadata.full_name || metadata.name || metadata.u_name || metadata.displayName || '';
+                    const displayName = getDisplayNameFromUser(user);
 
-                    await (supabase.from('customers') as any).insert({
+                    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                    const { error: insertError } = await (supabase.from('customers') as any).insert({
                         auth_user_id: user.id,
                         email: user.email!,
-                        display_name: displayName,
+                        display_name: displayName || null,
+                        // eslint-disable-next-line @typescript-eslint/no-explicit-any
                         shop_id: (shop as any).id,
                     });
+                    if (insertError) console.error('Customer Insert Error:', insertError);
                 }
             } else {
                 // Always try to repair the name from the latest Google metadata.
                 // This heals any race-condition where the first login captured
                 // an empty metadata window and stored a blank display_name.
-                const metadata = user.user_metadata || {};
-                const freshName = metadata.full_name || metadata.name || metadata.u_name || metadata.displayName || '';
+                const freshName = getDisplayNameFromUser(user);
                 // eslint-disable-next-line @typescript-eslint/no-explicit-any
                 const existingName = (existingCustomer as any).display_name || '';
 
                 if (freshName && freshName !== existingName) {
                     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                    await (supabase.from('customers') as any)
+                    const { error: updateError } = await (supabase.from('customers') as any)
                         .update({ display_name: freshName })
                         // eslint-disable-next-line @typescript-eslint/no-explicit-any
                         .eq('id', (existingCustomer as any).id);
+                    if (updateError) console.error('Customer Name Update Error:', updateError);
                 }
             }
 

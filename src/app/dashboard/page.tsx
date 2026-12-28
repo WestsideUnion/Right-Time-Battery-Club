@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/server';
 import { getWarrantyStatus, getDaysRemaining } from '@/lib/warranty';
+import { getDisplayNameFromUser } from '@/lib/utils';
 import Card from '@/components/ui/Card';
 import Badge from '@/components/ui/Badge';
 
@@ -18,15 +19,17 @@ export default async function DashboardPage() {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const customer = customerData as any;
 
-    // Belt-and-suspenders: if display_name wasn't synced to the customers table yet
-    // (e.g. brand-new Google OAuth user before the DB trigger fires), fall back to
-    // reading the name directly from the auth user metadata, which Google always provides.
-    const displayName: string =
-        customer?.display_name ||
-        user?.user_metadata?.full_name ||
-        user?.user_metadata?.name ||
-        user?.user_metadata?.displayName ||
-        '';
+    // Belt-and-suspenders: if display_name wasn't synced to the customers table yet,
+    // fall back to reading the name from auth user metadata/identities and persist it.
+    const metaName = getDisplayNameFromUser(user);
+    const displayName: string = customer?.display_name || metaName || '';
+
+    if (customer?.id && !customer?.display_name && metaName) {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        await (supabase.from('customers') as any)
+            .update({ display_name: metaName })
+            .eq('id', customer.id);
+    }
 
     const { data: receiptsData } = await supabase
         .from('receipts')
