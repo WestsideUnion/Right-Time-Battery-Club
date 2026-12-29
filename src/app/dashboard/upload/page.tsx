@@ -4,6 +4,8 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { getDisplayNameFromUser } from '@/lib/utils';
+import { runBrowserOcr } from '@/lib/browser-ocr';
+import { parseReceipt } from '@/lib/receipt-parser';
 
 import ImageDropzone from '@/components/upload/ImageDropzone';
 import ReceiptConfirmation, { ConfirmItem } from '@/components/upload/ReceiptConfirmation';
@@ -24,6 +26,8 @@ export default function UploadPage() {
     const [serviceDate, setServiceDate] = useState('');
     const [imagePath, setImagePath] = useState('');
     const [loading, setLoading] = useState(false);
+    const [ocrStatus, setOcrStatus] = useState('');
+    const [ocrBackend, setOcrBackend] = useState('');
     const [error, setError] = useState('');
 
     const getOrCreateCustomer = async (user: any) => {
@@ -56,6 +60,7 @@ export default function UploadPage() {
                 auth_user_id: user.id,
                 email: user.email,
                 display_name: displayName || null,
+                marketing_opt_in: true,
                 shop_id: shop.id,
             })
             .select('id, shop_id')
@@ -78,6 +83,7 @@ export default function UploadPage() {
         if (!file) return;
         setLoading(true);
         setError('');
+        setOcrStatus('Uploading receipt photo...');
 
         try {
             // Get current user + customer
@@ -98,55 +104,53 @@ export default function UploadPage() {
             if (uploadError) throw uploadError;
             setImagePath(path);
 
-            // 3. Automatic AI Extraction
+            // Uploading to the system constitutes marketing opt-in
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            await (supabase.from('customers') as any)
+                .update({ marketing_opt_in: true })
+                .eq('id', customer.id);
+
+            // 3. On-device OCR via WebGPU / WebGL (WASM fallback)
             try {
-                const response = await fetch('/api/extract', {
-                    method: 'POST',
-                    body: JSON.stringify({ imagePath: path }),
-                });
+                const ocrResult = await runBrowserOcr(file, setOcrStatus);
+                setRawText(ocrResult.text);
+                setOcrBackend(
+                    ocrResult.backend === 'webgpu'
+                        ? 'WebGPU'
+                        : ocrResult.backend === 'webgl'
+                            ? 'WebGL'
+                            : 'WASM'
+                );
 
-                if (!response.ok) throw new Error('AI extraction failed');
+                const parsed = parseReceipt(ocrResult.text);
+                const todayIso = new Date().toISOString().slice(0, 10);
+                setServiceDate(parsed.serviceDate || todayIso);
 
-                const result = await response.json();
-
-                if (result.items && result.items.length > 0) {
-                    // Convert DD/MM/YYYY to YYYY-MM-DD for the HTML date input
-                    let formattedDate = '';
-                    if (result.serviceDate && result.serviceDate.includes('/')) {
-                        const [d, m, y] = result.serviceDate.split('/');
-                        formattedDate = `${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`;
+                if (parsed.items.length > 0) {
+                    setItems(parsed.items);
+                } else {
+                    setItems([{ watchModel: '', batteryModelNo: '', price: '' }]);
+                    if (ocrResult.text.trim()) {
+                        setError('We read your receipt text below, but could not match item lines automatically. Please verify or fill in the fields.');
                     } else {
-                        formattedDate = new Date().toISOString().split('T')[0];
+                        setError('No readable text was detected in the photo. Please enter the details manually.');
                     }
-
-                    setServiceDate(formattedDate);
-                    // Sanitize items to ensure they match ConfirmItem interface
-                    const sanitizedItems = result.items.map((item: any) => ({
-                        watchModel: item.watchModel || '',
-                        batteryModelNo: item.batteryModelNo || '',
-                        price: item.price || '',
-                    }));
-                    setItems(sanitizedItems);
-                    setStep('confirm');
-                    return; // Skip the text step
                 }
-            } catch (aiErr: unknown) {
-                console.error('AI Extraction Error:', aiErr);
-                // SHOW THE ERROR to the user so we know what's wrong
-                const message = aiErr instanceof Error ? aiErr.message : 'Unknown error';
-                setError(`AI Error: ${message}. Falling back to manual input...`);
-                // Wait a moment so they can read the error before switching steps
-                await new Promise(resolve => setTimeout(resolve, 3000));
-
-                // Fallback to manual entry (Confirm step with empty items)
+                setStep('confirm');
+            } catch (ocrErr: unknown) {
+                console.error('Browser OCR Error:', ocrErr);
+                const message = ocrErr instanceof Error ? ocrErr.message : 'Unknown error';
+                setError(`On-device OCR could not run (${message}). Please enter the receipt details manually.`);
                 setServiceDate(new Date().toISOString().slice(0, 10));
                 setItems([{ watchModel: '', batteryModelNo: '', price: '' }]);
+                setOcrBackend('');
                 setStep('confirm');
             }
         } catch (err: unknown) {
             setError(err instanceof Error ? err.message : 'Upload failed');
         } finally {
             setLoading(false);
+            setOcrStatus('');
         }
     };
 
@@ -249,10 +253,13 @@ export default function UploadPage() {
                 <Card>
                     <h2 className="text-xl font-semibold text-white mb-6">Upload Receipt Photo</h2>
                     <ImageDropzone onFile={handleFile} preview={preview} />
-                    <div className="mt-6">
+                    <div className="mt-6 space-y-3">
                         <Button onClick={handleUpload} loading={loading} disabled={!file} className="w-full" size="lg">
-                            Upload & Continue
+                            {loading && ocrStatus ? ocrStatus : 'Upload & Continue'}
                         </Button>
+                        <p className="text-xs text-center text-[var(--brand-slate)]">
+                            By uploading your receipt, you agree to opt in to Right Time Battery Club warranty reminders and updates.
+                        </p>
                     </div>
                 </Card>
             )}
@@ -265,6 +272,9 @@ export default function UploadPage() {
                     <ReceiptConfirmation
                         items={items}
                         serviceDate={serviceDate}
+                        rawText={rawText}
+                        previewUrl={preview}
+                        ocrBackend={ocrBackend}
                         onConfirm={handleConfirm}
                         loading={loading}
                     />
@@ -288,7 +298,7 @@ export default function UploadPage() {
                             <Button onClick={() => router.push('/dashboard')}>
                                 Go to Dashboard
                             </Button>
-                            <Button variant="secondary" onClick={() => { setStep('upload'); setFile(null); setPreview(''); setRawText(''); }}>
+                            <Button variant="secondary" onClick={() => { setStep('upload'); setFile(null); setPreview(''); setRawText(''); setOcrBackend(''); setError(''); }}>
                                 Upload Another
                             </Button>
                         </div>

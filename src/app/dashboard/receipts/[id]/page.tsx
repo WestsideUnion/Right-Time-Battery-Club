@@ -115,7 +115,7 @@ export default async function ReceiptDetailPage({ params }: Props) {
                         <div>
                             <p className="text-white font-medium">{item.watch_model}</p>
                             <p className="text-sm text-[var(--brand-slate)]">
-                                {item.brand_code && `Brand: ${item.brand_code}`}
+                                {item.brand_code && `Battery Numbers: ${item.brand_code}`}
                                 {item.price && ` • $${Number(item.price).toFixed(2)}`}
                             </p>
                         </div>

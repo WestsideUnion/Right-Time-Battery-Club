@@ -34,7 +34,7 @@ export default async function AdminCustomersPage() {
                     href="/api/admin/export-csv"
                     className="inline-flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-[var(--brand-gold)] to-[var(--brand-gold-light)] text-[var(--brand-navy)] font-semibold rounded-xl text-sm hover:shadow-lg transition-all"
                 >
-                    Export Opted-In CSV
+                    Export List
                 </a>
             </div>
 

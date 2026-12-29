@@ -213,7 +213,7 @@ export default function AdminReceiptDetailPage() {
                                     onChange={(e) => updateItem(item.id, 'watch_model', e.target.value)}
                                 />
                                 <Input
-                                    label="Brand Code"
+                                    label="Battery Numbers"
                                     value={item.brand_code || ''}
                                     onChange={(e) => updateItem(item.id, 'brand_code', e.target.value)}
                                 />
@@ -230,7 +230,7 @@ export default function AdminReceiptDetailPage() {
                                 <div>
                                     <p className="text-white font-medium">{item.watch_model}</p>
                                     <p className="text-sm text-[var(--brand-slate)]">
-                                        {item.brand_code && `Brand: ${item.brand_code}`}
+                                        {item.brand_code && `Battery Numbers: ${item.brand_code}`}
                                         {item.price && ` • $${Number(item.price).toFixed(2)}`}
                                     </p>
                                 </div>

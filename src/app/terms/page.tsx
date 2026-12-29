@@ -33,7 +33,7 @@ export default function TermsPage() {
                     <section className="mb-8">
                         <h2 className="text-xl font-semibold text-[var(--brand-gold)] mb-4">2. Description of Service</h2>
                         <p className="text-[var(--brand-slate)] leading-relaxed">
-                            Right-Time Battery Club provides a digital vault for watch service receipts and a tracking system for battery warranties. We use AI technology to assist in extracting data from receipt images.
+                            Right-Time Battery Club provides a digital vault for watch service receipts and a tracking system for battery warranties. We use on-device browser OCR technology to assist in extracting data from receipt images.
                         </p>
                     </section>
 
@@ -41,7 +41,7 @@ export default function TermsPage() {
                         <h2 className="text-xl font-semibold text-[var(--brand-gold)] mb-4">3. User Responsibilities</h2>
                         <ul className="list-disc pl-6 space-y-2 text-[var(--brand-slate)]">
                             <li>You are responsible for the accuracy of the information you upload.</li>
-                            <li>You must review all AI-extracted information during the "Confirm" step for accuracy.</li>
+                            <li>You must review all automatically extracted information during the &quot;Confirm&quot; step for accuracy.</li>
                             <li>You agree not to upload fraudulent or illegal content.</li>
                         </ul>
                     </section>

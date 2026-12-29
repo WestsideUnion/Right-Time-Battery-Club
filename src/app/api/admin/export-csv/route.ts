@@ -24,12 +24,11 @@ export async function GET(request: NextRequest) {
             return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
         }
 
-        // Get opted-in customers
+        // Get all shop customers (uploading to the system constitutes opt-in)
         const { data, error } = await supabase
             .from('customers')
             .select('email, display_name, marketing_opt_in, created_at')
             .eq('shop_id', membership.shop_id)
-            .eq('marketing_opt_in', true)
             .order('created_at', { ascending: false });
 
         if (error) throw error;

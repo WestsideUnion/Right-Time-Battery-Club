@@ -50,7 +50,7 @@ export default function PrivacyPage() {
                         <ul className="list-disc pl-6 mt-2 space-y-2 text-[var(--brand-slate)]">
                             <li>Provide and maintain the Battery Club service.</li>
                             <li>Track your watch battery warranties and notify you of upcoming expirations.</li>
-                            <li>Identify your watch models and battery types using AI (Gemini 1.5 Flash).</li>
+                            <li>Extract watch models, battery numbers, and service dates using on-device browser OCR (WebGPU/WebGL).</li>
                             <li>Communicate with you regarding your account or service updates.</li>
                         </ul>
                     </section>
@@ -68,7 +68,7 @@ export default function PrivacyPage() {
                             We use the following third-party services:
                         </p>
                         <ul className="list-disc pl-6 mt-2 space-y-2 text-[var(--brand-slate)]">
-                            <li><strong>Google Cloud:</strong> For user authentication and AI-based receipt processing.</li>
+                            <li><strong>Google Cloud:</strong> For user authentication.</li>
                             <li><strong>Supabase:</strong> For database and image storage.</li>
                             <li><strong>Vercel:</strong> For hosting the application.</li>
                         </ul>

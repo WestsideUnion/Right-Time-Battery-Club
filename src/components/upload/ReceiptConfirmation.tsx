@@ -13,6 +13,9 @@ export interface ConfirmItem {
 interface ReceiptConfirmationProps {
     items: ConfirmItem[];
     serviceDate: string;
+    rawText?: string;
+    previewUrl?: string;
+    ocrBackend?: string;
     onConfirm: (items: ConfirmItem[], serviceDate: string) => void;
     loading?: boolean;
 }
@@ -20,6 +23,9 @@ interface ReceiptConfirmationProps {
 export default function ReceiptConfirmation({
     items: initialItems,
     serviceDate: initialDate,
+    rawText,
+    previewUrl,
+    ocrBackend,
     onConfirm,
     loading,
 }: ReceiptConfirmationProps) {
@@ -45,8 +51,34 @@ export default function ReceiptConfirmation({
                 <h3 className="text-lg font-semibold text-white mb-1">Confirm Receipt Details</h3>
                 <p className="text-sm text-[var(--brand-slate)]">
                     Review and edit the extracted information below.
+                    {ocrBackend && (
+                        <span className="ml-2 inline-block text-xs px-2 py-0.5 rounded-full bg-white/5 text-[var(--brand-gold)]">
+                            On-device OCR ({ocrBackend})
+                        </span>
+                    )}
                 </p>
             </div>
+
+            {previewUrl && (
+                <div className="glass-light p-3 flex justify-center">
+                    <img
+                        src={previewUrl}
+                        alt="Uploaded receipt preview"
+                        className="max-h-56 rounded-lg border border-white/10 object-contain"
+                    />
+                </div>
+            )}
+
+            {rawText && (
+                <details className="glass-light p-4 text-sm">
+                    <summary className="cursor-pointer text-[var(--brand-slate)] hover:text-white select-none">
+                        View detected receipt text
+                    </summary>
+                    <pre className="mt-3 whitespace-pre-wrap break-words text-xs text-white/80 font-mono max-h-40 overflow-y-auto">
+                        {rawText}
+                    </pre>
+                </details>
+            )}
 
             <Input
                 label="Service Date"
@@ -93,10 +125,10 @@ export default function ReceiptConfirmation({
                                 placeholder="e.g. Seiko SNK809"
                             />
                             <Input
-                                label="Battery Model No"
+                                label="Battery Numbers"
                                 value={item.batteryModelNo}
                                 onChange={(e) => updateItem(i, 'batteryModelNo', e.target.value)}
-                                placeholder="e.g. SR920SW"
+                                placeholder="e.g. SR920SW, 371"
                             />
                             <Input
                                 label="Price"

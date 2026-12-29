@@ -17,7 +17,7 @@ Stack:
 - Warranty expires at 12 months
 - Receipt photo and data deleted at 13 months
 - Strict Supabase Row Level Security
-- Admin dashboard with CSV export of opted‑in customers
+- Admin dashboard with customer list CSV export
 
 ## Roles
 ### Customer
@@ -30,11 +30,11 @@ Stack:
 - Search/filter receipts
 - View signed image URLs
 - Edit structured data
-- Export opted-in customers to CSV
+- Export customer list to CSV (uploading constitutes opt-in)
 
 ## Receipt Parsing Rules
 - Detect lines matching: "Battery change <model>"
-- Next non-empty line is watch brand code
+- Next non-empty line is watch brand / model (battery numbers extracted from "Battery change" line)
 - Support multiple item groups
 - Extract service date/time from header
 
