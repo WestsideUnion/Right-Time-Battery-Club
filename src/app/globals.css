@@ -113,11 +113,6 @@ body {
   100% { background-position: 200% center; }
 }
 
-@keyframes reward-confetti {
-  0% { opacity: 1; transform: translate(0, 0) scale(1) rotate(0deg); }
-  100% { opacity: 0; transform: translate(var(--tx, 0px), var(--ty, -120px)) scale(0.4) rotate(360deg); }
-}
-
 @keyframes reward-pulse-ring {
   0% { transform: scale(0.95); opacity: 0.7; }
   100% { transform: scale(1.35); opacity: 0; }
@@ -125,12 +120,16 @@ body {
 
 .animate-reward-pop {
   animation: reward-pop 0.55s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
 }
 
 .animate-reward-shimmer {
   background: linear-gradient(90deg, #d4a843 0%, #fff1b8 40%, #e8c872 60%, #d4a843 100%);
   background-size: 200% auto;
   -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
   background-clip: text;
   color: transparent;
   animation: reward-shimmer 2.8s linear infinite;
@@ -138,17 +137,15 @@ body {
 
 .animate-reward-pulse-ring {
   animation: reward-pulse-ring 1.8s ease-out infinite;
+  will-change: transform, opacity;
 }
 
-.confetti-piece {
-  position: absolute;
-  left: 50%;
-  top: 40%;
-  width: 8px;
-  height: 8px;
-  border-radius: 2px;
-  pointer-events: none;
-  animation: reward-confetti 1.15s cubic-bezier(0.15, 0.85, 0.35, 1) forwards;
+@media (prefers-reduced-motion: reduce) {
+  .animate-reward-pop,
+  .animate-reward-shimmer,
+  .animate-reward-pulse-ring {
+    animation: none;
+  }
 }
 
 /* Dropzone styling */

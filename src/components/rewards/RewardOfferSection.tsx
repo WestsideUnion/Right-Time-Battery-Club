@@ -1,8 +1,9 @@
 'use client';
 
-import { useEffect, useState, CSSProperties } from 'react';
+import { useEffect, useState } from 'react';
 import Card from '@/components/ui/Card';
 import Button from '@/components/ui/Button';
+import RewardConfettiCanvas from '@/components/rewards/RewardConfettiCanvas';
 import {
     POINTS_PER_REWARD,
     REWARD_DISCOUNT_AMOUNT,
@@ -13,21 +14,6 @@ interface RewardOfferSectionProps {
     customerId: string;
     rewards: RewardsSummary;
 }
-
-const CONFETTI_PIECES: Array<{ tx: number; ty: number; color: string; delay: number }> = [
-    { tx: -140, ty: -130, color: '#d4a843', delay: 0 },
-    { tx: -95, ty: -165, color: '#fde68a', delay: 0.04 },
-    { tx: -40, ty: -180, color: '#60a5fa', delay: 0.08 },
-    { tx: 25, ty: -175, color: '#e8c872', delay: 0.03 },
-    { tx: 85, ty: -155, color: '#facc15', delay: 0.06 },
-    { tx: 135, ty: -120, color: '#4ade80', delay: 0.02 },
-    { tx: -155, ty: -45, color: '#facc15', delay: 0.05 },
-    { tx: 155, ty: -55, color: '#d4a843', delay: 0.07 },
-    { tx: -120, ty: 35, color: '#60a5fa', delay: 0.09 },
-    { tx: 120, ty: 40, color: '#fde68a', delay: 0.05 },
-    { tx: -70, ty: -110, color: '#4ade80', delay: 0.1 },
-    { tx: 75, ty: -105, color: '#f472b6', delay: 0.08 },
-];
 
 export default function RewardOfferSection({ customerId, rewards }: RewardOfferSectionProps) {
     const [showPopup, setShowPopup] = useState(false);
@@ -44,6 +30,16 @@ export default function RewardOfferSection({ customerId, rewards }: RewardOfferS
             setShowPopup(true);
         }
     }, [customerId, rewards.hasRewardOffer, rewards.cycleIndex]);
+
+    // Lock background scroll while popup is open (important for iOS Safari & Android Chrome)
+    useEffect(() => {
+        if (!showPopup) return;
+        const prevOverflow = document.body.style.overflow;
+        document.body.style.overflow = 'hidden';
+        return () => {
+            document.body.style.overflow = prevOverflow;
+        };
+    }, [showPopup]);
 
     const handleDismissPopup = () => {
         setShowPopup(false);
@@ -161,36 +157,27 @@ export default function RewardOfferSection({ customerId, rewards }: RewardOfferS
                 )}
             </div>
 
-            {/* Celebratory Animated Popup Modal */}
+            {/* Celebratory Animated Popup Modal (WebGL confetti + Canvas 2D fallback) */}
             {showPopup && (
                 <div
-                    className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-fade-in"
+                    className="fixed inset-0 z-50 h-[100dvh] flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-fade-in touch-manipulation"
+                    style={{
+                        paddingTop: 'max(1rem, env(safe-area-inset-top))',
+                        paddingBottom: 'max(1rem, env(safe-area-inset-bottom))',
+                        paddingLeft: 'max(1rem, env(safe-area-inset-left))',
+                        paddingRight: 'max(1rem, env(safe-area-inset-right))',
+                    }}
                     role="dialog"
                     aria-modal="true"
                     aria-labelledby="reward-offer-title"
                     onClick={handleDismissPopup}
                 >
+                    <RewardConfettiCanvas />
+
                     <div
-                        className="relative w-full max-w-sm rounded-2xl p-8 text-center bg-gradient-to-b from-[#1e293b] to-[#0f172a] border border-[var(--brand-gold)]/50 glow-gold animate-reward-pop overflow-hidden"
+                        className="relative z-10 w-full max-w-sm max-h-[90dvh] overflow-y-auto rounded-2xl p-6 sm:p-8 text-center bg-gradient-to-b from-[#1e293b] to-[#0f172a] border border-[var(--brand-gold)]/50 glow-gold animate-reward-pop"
                         onClick={(e) => e.stopPropagation()}
                     >
-                        {/* Confetti Burst */}
-                        <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
-                            {CONFETTI_PIECES.map((piece, i) => (
-                                <span
-                                    key={i}
-                                    className="confetti-piece"
-                                    style={
-                                        {
-                                            backgroundColor: piece.color,
-                                            animationDelay: `${piece.delay}s`,
-                                            '--tx': `${piece.tx}px`,
-                                            '--ty': `${piece.ty}px`,
-                                        } as CSSProperties
-                                    }
-                                />
-                            ))}
-                        </div>
 
                         {/* Pulsing Gold Icon */}
                         <div className="relative mx-auto mb-5 w-20 h-20 flex items-center justify-center">
