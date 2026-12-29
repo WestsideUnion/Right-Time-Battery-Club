@@ -2,7 +2,8 @@ import Link from 'next/link';
 import { createClient } from '@/lib/supabase/server';
 import { getWarrantyStatus, getDaysRemaining } from '@/lib/warranty';
 import { getDisplayNameFromUser } from '@/lib/utils';
-import { calculateRewards, POINTS_PER_FREE_BATTERY } from '@/lib/rewards';
+import { calculateRewards } from '@/lib/rewards';
+import RewardOfferSection from '@/components/rewards/RewardOfferSection';
 import Card from '@/components/ui/Card';
 import Badge from '@/components/ui/Badge';
 
@@ -34,7 +35,6 @@ export default async function DashboardPage() {
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     let receipts: any[] = [];
-    let redeemedPoints = 0;
 
     if (customer?.id) {
         const { data: receiptsData } = await supabase
@@ -45,32 +45,19 @@ export default async function DashboardPage() {
 
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         receipts = (receiptsData as any[]) || [];
-
-        // Gracefully handle environments where migration 010 hasn't been applied yet
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const { data: redemptionsData, error: redemptionsError } = await (supabase.from('reward_redemptions') as any)
-            .select('points_used')
-            .eq('customer_id', customer.id);
-
-        if (!redemptionsError && Array.isArray(redemptionsData)) {
-            redeemedPoints = redemptionsData.reduce(
-                (sum: number, row: { points_used?: number }) => sum + (Number(row.points_used) || 0),
-                0
-            );
-        }
     }
 
     const activeReceipts = receipts.filter((r) => r.status === 'confirmed' && r.service_date);
     const activeCount = activeReceipts.filter((r) => getWarrantyStatus(r.service_date!) === 'active').length;
     const expiringCount = activeReceipts.filter((r) => getWarrantyStatus(r.service_date!) === 'expiring').length;
 
-    // 1 confirmed battery change item = 1 point
+    // 1 confirmed battery change item = 1 point; 4 points = $25 off next battery; 5th resets to 0
     const confirmedReceipts = receipts.filter((r) => r.status === 'confirmed');
     const earnedPoints = confirmedReceipts.reduce(
         (sum, r) => sum + ((r.receipt_items && r.receipt_items.length) || 0),
         0
     );
-    const rewards = calculateRewards(earnedPoints, redeemedPoints);
+    const rewards = calculateRewards(earnedPoints);
 
     return (
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 animate-fade-in">
@@ -93,78 +80,8 @@ export default async function DashboardPage() {
                 </Link>
             </div>
 
-            {/* Loyalty Points Card */}
-            <Card glow className="mb-8 border border-[var(--brand-gold)]/20">
-                <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-                    <div className="space-y-1.5">
-                        <div className="flex items-center gap-2">
-                            <span className="text-xs font-semibold uppercase tracking-widest text-[var(--brand-gold)]">
-                                Battery Club Points
-                            </span>
-                            <span className="text-xs px-2 py-0.5 rounded-full bg-white/5 text-[var(--brand-slate)]">
-                                1 battery change = 1 pt
-                            </span>
-                        </div>
-                        <div className="flex items-baseline gap-2">
-                            <span className="text-3xl font-bold text-white">{rewards.availablePoints}</span>
-                            <span className="text-sm text-[var(--brand-slate)]">
-                                point{rewards.availablePoints === 1 ? '' : 's'} collected
-                            </span>
-                        </div>
-                        <p className="text-sm text-[var(--brand-slate)]">
-                            {rewards.freeOffersAvailable > 0 ? (
-                                rewards.pointsToNextOffer === 0
-                                    ? 'You have unlocked a free battery change offer!'
-                                    : `${rewards.pointsToNextOffer} more point${rewards.pointsToNextOffer === 1 ? '' : 's'} toward your next free battery change.`
-                            ) : (
-                                `${rewards.pointsToNextOffer} more point${rewards.pointsToNextOffer === 1 ? '' : 's'} to earn a free battery change.`
-                            )}
-                        </p>
-                        {rewards.redeemedCount > 0 && (
-                            <p className="text-xs text-[var(--brand-slate)]/80">
-                                {rewards.redeemedCount} free offer{rewards.redeemedCount === 1 ? '' : 's'} redeemed previously
-                            </p>
-                        )}
-                    </div>
-
-                    {/* 4-Stamp Visual Progress */}
-                    <div className="flex items-center gap-3">
-                        {Array.from({ length: POINTS_PER_FREE_BATTERY }).map((_, index) => {
-                            const filled = index < rewards.stampsFilled;
-                            return (
-                                <div
-                                    key={index}
-                                    className={`w-12 h-12 rounded-full flex items-center justify-center border-2 transition-all ${
-                                        filled
-                                            ? 'bg-gradient-to-br from-[var(--brand-gold)] to-[var(--brand-gold-light)] border-[var(--brand-gold)] text-[var(--brand-navy)] shadow-lg shadow-[var(--brand-gold)]/20'
-                                            : 'border-dashed border-white/20 text-[var(--brand-slate)]/60 bg-white/[0.02]'
-                                    }`}
-                                    aria-label={filled ? `Point ${index + 1} collected` : `Point ${index + 1} empty`}
-                                >
-                                    {filled ? (
-                                        <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-                                            <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />
-                                        </svg>
-                                    ) : (
-                                        <span className="text-xs font-semibold">{index + 1}</span>
-                                    )}
-                                </div>
-                            );
-                        })}
-                    </div>
-                </div>
-
-                {rewards.freeOffersAvailable > 0 && (
-                    <div className="mt-5 px-4 py-3 rounded-xl bg-[var(--brand-gold)]/10 border border-[var(--brand-gold)]/30 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                        <p className="text-sm font-semibold text-[var(--brand-gold)]">
-                            {rewards.freeOffersAvailable} Free Battery Change Offer{rewards.freeOffersAvailable === 1 ? '' : 's'} Available!
-                        </p>
-                        <p className="text-xs text-white/80">
-                            Show your dashboard at Right Time to redeem in store.
-                        </p>
-                    </div>
-                )}
-            </Card>
+            {/* Loyalty Points & $25 Off Battery Offer */}
+            <RewardOfferSection customerId={customer?.id || user!.id} rewards={rewards} />
 
             {/* Stats */}
             <div className="grid grid-cols-3 gap-4 mb-8">

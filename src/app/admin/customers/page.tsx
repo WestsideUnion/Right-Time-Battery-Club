@@ -1,7 +1,6 @@
 import { createClient } from '@/lib/supabase/server';
-import { calculateRewards, POINTS_PER_FREE_BATTERY } from '@/lib/rewards';
+import { calculateRewards, POINTS_PER_REWARD, REWARD_DISCOUNT_AMOUNT } from '@/lib/rewards';
 import Card from '@/components/ui/Card';
-import RedeemButton from './RedeemButton';
 import type { Customer } from '@/types/database';
 
 export default async function AdminCustomersPage() {
@@ -25,7 +24,7 @@ export default async function AdminCustomersPage() {
 
     const customers = (data || []) as Customer[];
 
-    // Count confirmed battery change items per customer (1 item = 1 point)
+    // Count confirmed battery change items per customer (1 item = 1 point; 5th resets to 0)
     const { data: receiptsData } = await supabase
         .from('receipts')
         .select('customer_id, status, receipt_items(id)')
@@ -40,22 +39,6 @@ export default async function AdminCustomersPage() {
             receipt.customer_id,
             (earnedByCustomer.get(receipt.customer_id) || 0) + count
         );
-    }
-
-    // Fetch redemptions gracefully (works before migration 010 is applied)
-    const redeemedByCustomer = new Map<string, number>();
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { data: redemptionsData, error: redemptionsError } = await (supabase.from('reward_redemptions') as any)
-        .select('customer_id, points_used')
-        .eq('shop_id', shopId);
-
-    if (!redemptionsError && Array.isArray(redemptionsData)) {
-        for (const row of redemptionsData as Array<{ customer_id: string; points_used?: number }>) {
-            redeemedByCustomer.set(
-                row.customer_id,
-                (redeemedByCustomer.get(row.customer_id) || 0) + (Number(row.points_used) || 0)
-            );
-        }
     }
 
     return (
@@ -88,8 +71,7 @@ export default async function AdminCustomersPage() {
                         <tbody>
                             {customers.map((customer) => {
                                 const rewards = calculateRewards(
-                                    earnedByCustomer.get(customer.id) || 0,
-                                    redeemedByCustomer.get(customer.id) || 0
+                                    earnedByCustomer.get(customer.id) || 0
                                 );
 
                                 return (
@@ -99,21 +81,16 @@ export default async function AdminCustomersPage() {
                                         <td className="py-3 px-4">
                                             <div className="flex items-center gap-2 flex-wrap">
                                                 <span className="text-xs font-medium text-white">
-                                                    {rewards.availablePoints} pt{rewards.availablePoints === 1 ? '' : 's'}
+                                                    {rewards.currentPoints} / {POINTS_PER_REWARD}
                                                 </span>
-                                                {rewards.freeOffersAvailable > 0 ? (
-                                                    <>
-                                                        <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-[var(--brand-gold)]/15 text-[var(--brand-gold)]">
-                                                            {rewards.freeOffersAvailable} Free
-                                                        </span>
-                                                        <RedeemButton
-                                                            customerId={customer.id}
-                                                            customerLabel={customer.display_name || customer.email}
-                                                        />
-                                                    </>
-                                                ) : (
-                                                    <span className="text-xs text-[var(--brand-slate)]">
-                                                        ({rewards.stampsFilled}/{POINTS_PER_FREE_BATTERY})
+                                                {rewards.hasRewardOffer && (
+                                                    <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-[var(--brand-gold)]/15 text-[var(--brand-gold)]">
+                                                        ${REWARD_DISCOUNT_AMOUNT} Off Next Battery
+                                                    </span>
+                                                )}
+                                                {rewards.completedCycles > 0 && (
+                                                    <span className="text-[11px] text-[var(--brand-slate)]">
+                                                        ({rewards.completedCycles} reset{rewards.completedCycles === 1 ? '' : 's'})
                                                     </span>
                                                 )}
                                             </div>

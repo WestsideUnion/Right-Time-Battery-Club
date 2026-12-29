@@ -101,6 +101,56 @@ body {
   animation: fade-in 0.4s ease-out forwards;
 }
 
+/* Reward unlock popup & confetti animations */
+@keyframes reward-pop {
+  0% { opacity: 0; transform: scale(0.75) translateY(20px); }
+  60% { opacity: 1; transform: scale(1.04) translateY(-4px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+@keyframes reward-shimmer {
+  0% { background-position: -200% center; }
+  100% { background-position: 200% center; }
+}
+
+@keyframes reward-confetti {
+  0% { opacity: 1; transform: translate(0, 0) scale(1) rotate(0deg); }
+  100% { opacity: 0; transform: translate(var(--tx, 0px), var(--ty, -120px)) scale(0.4) rotate(360deg); }
+}
+
+@keyframes reward-pulse-ring {
+  0% { transform: scale(0.95); opacity: 0.7; }
+  100% { transform: scale(1.35); opacity: 0; }
+}
+
+.animate-reward-pop {
+  animation: reward-pop 0.55s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-reward-shimmer {
+  background: linear-gradient(90deg, #d4a843 0%, #fff1b8 40%, #e8c872 60%, #d4a843 100%);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: reward-shimmer 2.8s linear infinite;
+}
+
+.animate-reward-pulse-ring {
+  animation: reward-pulse-ring 1.8s ease-out infinite;
+}
+
+.confetti-piece {
+  position: absolute;
+  left: 50%;
+  top: 40%;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  pointer-events: none;
+  animation: reward-confetti 1.15s cubic-bezier(0.15, 0.85, 0.35, 1) forwards;
+}
+
 /* Dropzone styling */
 .dropzone {
   border: 2px dashed rgba(148, 163, 184, 0.3);
