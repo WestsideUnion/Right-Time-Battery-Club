@@ -1,5 +1,7 @@
 import { createClient } from '@/lib/supabase/server';
+import { calculateRewards, POINTS_PER_FREE_BATTERY } from '@/lib/rewards';
 import Card from '@/components/ui/Card';
+import RedeemButton from './RedeemButton';
 import type { Customer } from '@/types/database';
 
 export default async function AdminCustomersPage() {
@@ -23,6 +25,39 @@ export default async function AdminCustomersPage() {
 
     const customers = (data || []) as Customer[];
 
+    // Count confirmed battery change items per customer (1 item = 1 point)
+    const { data: receiptsData } = await supabase
+        .from('receipts')
+        .select('customer_id, status, receipt_items(id)')
+        .eq('shop_id', shopId)
+        .eq('status', 'confirmed');
+
+    const earnedByCustomer = new Map<string, number>();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    for (const receipt of (receiptsData as any[]) || []) {
+        const count = (receipt.receipt_items && receipt.receipt_items.length) || 0;
+        earnedByCustomer.set(
+            receipt.customer_id,
+            (earnedByCustomer.get(receipt.customer_id) || 0) + count
+        );
+    }
+
+    // Fetch redemptions gracefully (works before migration 010 is applied)
+    const redeemedByCustomer = new Map<string, number>();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { data: redemptionsData, error: redemptionsError } = await (supabase.from('reward_redemptions') as any)
+        .select('customer_id, points_used')
+        .eq('shop_id', shopId);
+
+    if (!redemptionsError && Array.isArray(redemptionsData)) {
+        for (const row of redemptionsData as Array<{ customer_id: string; points_used?: number }>) {
+            redeemedByCustomer.set(
+                row.customer_id,
+                (redeemedByCustomer.get(row.customer_id) || 0) + (Number(row.points_used) || 0)
+            );
+        }
+    }
+
     return (
         <div className="animate-fade-in">
             <div className="flex items-center justify-between mb-8">
@@ -45,30 +80,60 @@ export default async function AdminCustomersPage() {
                             <tr className="border-b border-white/10">
                                 <th className="text-left py-3 px-4 text-[var(--brand-slate)] font-medium">Email</th>
                                 <th className="text-left py-3 px-4 text-[var(--brand-slate)] font-medium">Name</th>
+                                <th className="text-left py-3 px-4 text-[var(--brand-slate)] font-medium">Points / Offer</th>
                                 <th className="text-left py-3 px-4 text-[var(--brand-slate)] font-medium">Marketing</th>
                                 <th className="text-left py-3 px-4 text-[var(--brand-slate)] font-medium">Joined</th>
                             </tr>
                         </thead>
                         <tbody>
-                            {customers.map((customer) => (
-                                <tr key={customer.id} className="border-b border-white/5 hover:bg-white/[0.02] transition-colors">
-                                    <td className="py-3 px-4 text-white">{customer.email}</td>
-                                    <td className="py-3 px-4 text-[var(--brand-slate)]">{customer.display_name || '—'}</td>
-                                    <td className="py-3 px-4">
-                                        <span className={`text-xs font-medium px-2 py-1 rounded-full ${customer.marketing_opt_in
-                                            ? 'bg-green-500/10 text-green-400'
-                                            : 'bg-white/5 text-[var(--brand-slate)]'
-                                            }`}>
-                                            {customer.marketing_opt_in ? 'Opted In' : 'Not Opted In'}
-                                        </span>
-                                    </td>
-                                    <td className="py-3 px-4 text-[var(--brand-slate)]">
-                                        {new Date(customer.created_at).toLocaleDateString('en-US', {
-                                            month: 'short', day: 'numeric', year: 'numeric',
-                                        })}
-                                    </td>
-                                </tr>
-                            ))}
+                            {customers.map((customer) => {
+                                const rewards = calculateRewards(
+                                    earnedByCustomer.get(customer.id) || 0,
+                                    redeemedByCustomer.get(customer.id) || 0
+                                );
+
+                                return (
+                                    <tr key={customer.id} className="border-b border-white/5 hover:bg-white/[0.02] transition-colors">
+                                        <td className="py-3 px-4 text-white">{customer.email}</td>
+                                        <td className="py-3 px-4 text-[var(--brand-slate)]">{customer.display_name || '—'}</td>
+                                        <td className="py-3 px-4">
+                                            <div className="flex items-center gap-2 flex-wrap">
+                                                <span className="text-xs font-medium text-white">
+                                                    {rewards.availablePoints} pt{rewards.availablePoints === 1 ? '' : 's'}
+                                                </span>
+                                                {rewards.freeOffersAvailable > 0 ? (
+                                                    <>
+                                                        <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-[var(--brand-gold)]/15 text-[var(--brand-gold)]">
+                                                            {rewards.freeOffersAvailable} Free
+                                                        </span>
+                                                        <RedeemButton
+                                                            customerId={customer.id}
+                                                            customerLabel={customer.display_name || customer.email}
+                                                        />
+                                                    </>
+                                                ) : (
+                                                    <span className="text-xs text-[var(--brand-slate)]">
+                                                        ({rewards.stampsFilled}/{POINTS_PER_FREE_BATTERY})
+                                                    </span>
+                                                )}
+                                            </div>
+                                        </td>
+                                        <td className="py-3 px-4">
+                                            <span className={`text-xs font-medium px-2 py-1 rounded-full ${customer.marketing_opt_in
+                                                ? 'bg-green-500/10 text-green-400'
+                                                : 'bg-white/5 text-[var(--brand-slate)]'
+                                                }`}>
+                                                {customer.marketing_opt_in ? 'Opted In' : 'Not Opted In'}
+                                            </span>
+                                        </td>
+                                        <td className="py-3 px-4 text-[var(--brand-slate)]">
+                                            {new Date(customer.created_at).toLocaleDateString('en-US', {
+                                                month: 'short', day: 'numeric', year: 'numeric',
+                                            })}
+                                        </td>
+                                    </tr>
+                                );
+                            })}
                         </tbody>
                     </table>
                 </div>

@@ -6,6 +6,8 @@
  * All inference happens locally on the user's device — no API key required.
  */
 
+import type { PaddleOcrResult, PaddleOcrService as PaddleOcrServiceType } from 'ppu-paddle-ocr/web';
+
 export type OcrBackend = 'webgpu' | 'webgl' | 'wasm';
 
 export interface BrowserOcrResult {
@@ -14,17 +16,7 @@ export interface BrowserOcrResult {
     backend: OcrBackend;
 }
 
-interface OcrServiceInstance {
-    initialize: () => Promise<void>;
-    recognize: (input: HTMLCanvasElement) => Promise<{
-        text?: string;
-        lines?: Array<{ text?: string }>;
-        boxes?: Array<{ text?: string; coordinate?: number[][] }>;
-    }>;
-    destroy?: () => Promise<void>;
-}
-
-let cachedService: OcrServiceInstance | null = null;
+let cachedService: PaddleOcrServiceType | null = null;
 let cachedBackend: OcrBackend | null = null;
 
 async function hasWebGPU(): Promise<boolean> {
@@ -115,14 +107,15 @@ function backendLabel(backend: OcrBackend): string {
     return 'WASM';
 }
 
-function normalizeOcrLines(result: {
-    text?: string;
-    lines?: Array<{ text?: string }>;
-    boxes?: Array<{ text?: string; coordinate?: number[][] }>;
-}): { text: string; lines: string[] } {
+function normalizeOcrLines(result: PaddleOcrResult): { text: string; lines: string[] } {
     if (result.lines && result.lines.length > 0) {
         const lines = result.lines
-            .map((line) => (line.text || '').trim())
+            .map((line) =>
+                line
+                    .map((item) => (item.text || '').trim())
+                    .filter(Boolean)
+                    .join(' ')
+            )
             .filter(Boolean);
         if (lines.length > 0) {
             return { text: lines.join('\n'), lines };
@@ -137,25 +130,10 @@ function normalizeOcrLines(result: {
         return { text: lines.join('\n'), lines };
     }
 
-    if (result.boxes && result.boxes.length > 0) {
-        const sorted = [...result.boxes]
-            .filter((b) => b.text && b.text.trim())
-            .sort((a, b) => {
-                const ay = a.coordinate?.[0]?.[1] ?? 0;
-                const by = b.coordinate?.[0]?.[1] ?? 0;
-                if (Math.abs(ay - by) > 12) return ay - by;
-                const ax = a.coordinate?.[0]?.[0] ?? 0;
-                const bx = b.coordinate?.[0]?.[0] ?? 0;
-                return ax - bx;
-            });
-        const lines = sorted.map((b) => b.text!.trim());
-        return { text: lines.join('\n'), lines };
-    }
-
     return { text: '', lines: [] };
 }
 
-async function initServiceForBackend(backend: OcrBackend): Promise<OcrServiceInstance> {
+async function initServiceForBackend(backend: OcrBackend): Promise<PaddleOcrServiceType> {
     const ort = await import('onnxruntime-web');
     // Keep single-threaded WASM so we don't require COOP/COEP headers
     // (COEP would block cross-origin Supabase Storage receipt images).
@@ -168,8 +146,9 @@ async function initServiceForBackend(backend: OcrBackend): Promise<OcrServiceIns
     const service = new PaddleOcrService({
         session: {
             executionProviders: backend === 'wasm' ? ['wasm'] : [backend, 'wasm'],
+            graphOptimizationLevel: 'all',
         },
-    }) as unknown as OcrServiceInstance;
+    });
 
     await service.initialize();
     return service;
@@ -200,7 +179,7 @@ export async function runBrowserOcr(
             }
 
             onStatus?.(`Reading receipt with ${backendLabel(backend)}...`);
-            const rawResult = await service.recognize(canvas);
+            const rawResult = await service.recognize(canvas, { flatten: false });
             const { text, lines } = normalizeOcrLines(rawResult);
 
             return { text, lines, backend };
@@ -209,7 +188,7 @@ export async function runBrowserOcr(
             console.warn(`OCR backend "${backend}" failed, trying next fallback:`, err);
             if (cachedBackend === backend) {
                 try {
-                    await cachedService?.destroy?.();
+                    await cachedService?.destroy();
                 } catch {
                     // ignore cleanup error
                 }

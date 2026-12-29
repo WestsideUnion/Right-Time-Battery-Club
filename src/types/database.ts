@@ -167,6 +167,27 @@ export type Database = {
         };
         Update: never;
       };
+      reward_redemptions: {
+        Row: {
+          id: string;
+          customer_id: string;
+          shop_id: string;
+          points_used: number;
+          redeemed_by: string | null;
+          notes: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          customer_id: string;
+          shop_id: string;
+          points_used?: number;
+          redeemed_by?: string | null;
+          notes?: string | null;
+          created_at?: string;
+        };
+        Update: never;
+      };
     };
   };
 };
@@ -179,6 +200,7 @@ export type ReceiptItem = Database['public']['Tables']['receipt_items']['Row'];
 export type ShopMember = Database['public']['Tables']['shop_members']['Row'];
 export type AuditLog = Database['public']['Tables']['audit_logs']['Row'];
 export type ReceiptDeletion = Database['public']['Tables']['receipt_deletions']['Row'];
+export type RewardRedemption = Database['public']['Tables']['reward_redemptions']['Row'];
 
 export type ReceiptWithItems = Receipt & {
   receipt_items: ReceiptItem[];
