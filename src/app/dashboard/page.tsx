@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { createClient } from '@/lib/supabase/server';
 import { getWarrantyStatus, getDaysRemaining } from '@/lib/warranty';
 import { getDisplayNameFromUser } from '@/lib/utils';
-import { calculateRewards } from '@/lib/rewards';
+import { calculateRewards, extractPreviousWatches } from '@/lib/rewards';
 import RewardOfferSection from '@/components/rewards/RewardOfferSection';
 import Card from '@/components/ui/Card';
 import Badge from '@/components/ui/Badge';
@@ -14,7 +14,7 @@ export default async function DashboardPage() {
 
     const { data: customerData } = await supabase
         .from('customers')
-        .select('id, display_name, email')
+        .select('id, shop_id, display_name, email')
         .eq('auth_user_id', user!.id)
         .maybeSingle();
 
@@ -58,6 +58,7 @@ export default async function DashboardPage() {
         0
     );
     const rewards = calculateRewards(earnedPoints);
+    const previousWatches = extractPreviousWatches(confirmedReceipts);
 
     return (
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 animate-fade-in">
@@ -81,7 +82,12 @@ export default async function DashboardPage() {
             </div>
 
             {/* Loyalty Points & $25 Off Battery Offer */}
-            <RewardOfferSection customerId={customer?.id || user!.id} rewards={rewards} />
+            <RewardOfferSection
+                customerId={customer?.id || user!.id}
+                shopId={customer?.shop_id || ''}
+                rewards={rewards}
+                previousWatches={previousWatches}
+            />
 
             {/* Stats */}
             <div className="grid grid-cols-3 gap-4 mb-8">

@@ -1,6 +1,12 @@
 import { createClient } from '@/lib/supabase/server';
-import { calculateRewards, POINTS_PER_REWARD, REWARD_DISCOUNT_AMOUNT } from '@/lib/rewards';
+import {
+    calculateRewards,
+    extractPreviousWatches,
+    POINTS_PER_REWARD,
+    REWARD_DISCOUNT_AMOUNT,
+} from '@/lib/rewards';
 import Card from '@/components/ui/Card';
+import LogRewardButton from './LogRewardButton';
 import type { Customer } from '@/types/database';
 
 export default async function AdminCustomersPage() {
@@ -27,11 +33,14 @@ export default async function AdminCustomersPage() {
     // Count confirmed battery change items per customer (1 item = 1 point; 5th resets to 0)
     const { data: receiptsData } = await supabase
         .from('receipts')
-        .select('customer_id, status, receipt_items(id)')
+        .select('customer_id, status, created_at, receipt_items(id, watch_model, brand_code)')
         .eq('shop_id', shopId)
-        .eq('status', 'confirmed');
+        .eq('status', 'confirmed')
+        .order('created_at', { ascending: false });
 
     const earnedByCustomer = new Map<string, number>();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const receiptsByCustomer = new Map<string, any[]>();
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     for (const receipt of (receiptsData as any[]) || []) {
         const count = (receipt.receipt_items && receipt.receipt_items.length) || 0;
@@ -39,6 +48,9 @@ export default async function AdminCustomersPage() {
             receipt.customer_id,
             (earnedByCustomer.get(receipt.customer_id) || 0) + count
         );
+        const list = receiptsByCustomer.get(receipt.customer_id) || [];
+        list.push(receipt);
+        receiptsByCustomer.set(receipt.customer_id, list);
     }
 
     return (
@@ -73,6 +85,9 @@ export default async function AdminCustomersPage() {
                                 const rewards = calculateRewards(
                                     earnedByCustomer.get(customer.id) || 0
                                 );
+                                const previousWatches = extractPreviousWatches(
+                                    receiptsByCustomer.get(customer.id) || []
+                                );
 
                                 return (
                                     <tr key={customer.id} className="border-b border-white/5 hover:bg-white/[0.02] transition-colors">
@@ -84,9 +99,16 @@ export default async function AdminCustomersPage() {
                                                     {rewards.currentPoints} / {POINTS_PER_REWARD}
                                                 </span>
                                                 {rewards.hasRewardOffer && (
-                                                    <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-[var(--brand-gold)]/15 text-[var(--brand-gold)]">
-                                                        ${REWARD_DISCOUNT_AMOUNT} Off Next Battery
-                                                    </span>
+                                                    <>
+                                                        <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-[var(--brand-gold)]/15 text-[var(--brand-gold)]">
+                                                            ${REWARD_DISCOUNT_AMOUNT} Off Next Battery
+                                                        </span>
+                                                        <LogRewardButton
+                                                            customerId={customer.id}
+                                                            customerLabel={customer.display_name || customer.email}
+                                                            previousWatches={previousWatches}
+                                                        />
+                                                    </>
                                                 )}
                                                 {rewards.completedCycles > 0 && (
                                                     <span className="text-[11px] text-[var(--brand-slate)]">

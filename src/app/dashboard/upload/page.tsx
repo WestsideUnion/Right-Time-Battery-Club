@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
@@ -259,6 +260,13 @@ export default function UploadPage() {
                         </Button>
                         <p className="text-xs text-center text-[var(--brand-slate)]">
                             By uploading your receipt, you agree to opt in to Right Time Battery Club warranty reminders and updates.
+                        </p>
+                        <p className="text-xs text-center text-[var(--brand-slate)]">
+                            Using your $25 off reward with no receipt?{' '}
+                            <Link href="/dashboard" className="text-[var(--brand-gold)] hover:underline">
+                                Claim it from your dashboard
+                            </Link>
+                            .
                         </p>
                     </div>
                 </Card>

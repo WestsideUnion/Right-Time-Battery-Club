@@ -29,3 +29,37 @@ export function calculateRewards(totalBatteryChanges: number): RewardsSummary {
         pointsToNextOffer,
     };
 }
+
+export interface PreviousWatch {
+    watchModel: string;
+    batteryNumbers: string;
+}
+
+export function extractPreviousWatches(
+    receipts: Array<{
+        status?: string;
+        receipt_items?: Array<{ watch_model?: string | null; brand_code?: string | null }>;
+    }>,
+    limit = 6
+): PreviousWatch[] {
+    const seen = new Set<string>();
+    const results: PreviousWatch[] = [];
+
+    for (const receipt of receipts) {
+        if (receipt.status && receipt.status !== 'confirmed') continue;
+        for (const item of receipt.receipt_items || []) {
+            const watchModel = (item.watch_model || '').trim();
+            const batteryNumbers = (item.brand_code || '').trim();
+            if (!watchModel && !batteryNumbers) continue;
+
+            const key = `${watchModel.toLowerCase()}|${batteryNumbers.toLowerCase()}`;
+            if (seen.has(key)) continue;
+            seen.add(key);
+
+            results.push({ watchModel, batteryNumbers });
+            if (results.length >= limit) return results;
+        }
+    }
+
+    return results;
+}

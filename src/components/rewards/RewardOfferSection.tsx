@@ -1,22 +1,69 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import Card from '@/components/ui/Card';
 import Button from '@/components/ui/Button';
 import RewardConfettiCanvas from '@/components/rewards/RewardConfettiCanvas';
+import RewardClaimModal from '@/components/rewards/RewardClaimModal';
+import { claimOwnRewardBattery } from '@/app/dashboard/actions';
+import { createClient } from '@/lib/supabase/client';
 import {
     POINTS_PER_REWARD,
     REWARD_DISCOUNT_AMOUNT,
+    type PreviousWatch,
     type RewardsSummary,
 } from '@/lib/rewards';
 
 interface RewardOfferSectionProps {
     customerId: string;
+    shopId: string;
     rewards: RewardsSummary;
+    previousWatches: PreviousWatch[];
 }
 
-export default function RewardOfferSection({ customerId, rewards }: RewardOfferSectionProps) {
+export default function RewardOfferSection({
+    customerId,
+    shopId,
+    rewards,
+    previousWatches,
+}: RewardOfferSectionProps) {
     const [showPopup, setShowPopup] = useState(false);
+    const [showClaimModal, setShowClaimModal] = useState(false);
+    const router = useRouter();
+
+    const handleClaimSubmit = async (data: {
+        watchModel: string;
+        batteryNumbers: string;
+        serviceDate: string;
+        photoFile?: File | null;
+    }) => {
+        let imagePath: string | null = null;
+        if (data.photoFile && shopId && customerId) {
+            const supabase = createClient();
+            const ext = data.photoFile.name.split('.').pop() || 'jpg';
+            const path = `${shopId}/${customerId}/${Date.now()}.${ext}`;
+            const { error: uploadError } = await supabase.storage
+                .from('receipt-images')
+                .upload(path, data.photoFile, { contentType: data.photoFile.type });
+            if (uploadError) {
+                return { ok: false, error: `Photo upload failed: ${uploadError.message}` };
+            }
+            imagePath = path;
+        }
+
+        const result = await claimOwnRewardBattery({
+            watchModel: data.watchModel,
+            batteryNumbers: data.batteryNumbers,
+            serviceDate: data.serviceDate,
+            imagePath,
+        });
+
+        if (result.ok) {
+            router.refresh();
+        }
+        return result;
+    };
 
     useEffect(() => {
         if (!rewards.hasRewardOffer || !customerId) return;
@@ -141,17 +188,26 @@ export default function RewardOfferSection({ customerId, rewards }: RewardOfferS
                                         ${REWARD_DISCOUNT_AMOUNT} Off Battery
                                     </p>
                                     <p className="text-xs text-[var(--brand-slate)] mt-1">
-                                        Valid on your next battery change at Right Time. Resets to 0 after your 5th receipt.
+                                        No receipt? Log your 5th battery below to start its warranty and reset points to 0.
                                     </p>
                                 </div>
                             </div>
-                            <button
-                                type="button"
-                                onClick={() => setShowPopup(true)}
-                                className="relative mt-4 w-full py-2 rounded-xl bg-gradient-to-r from-[var(--brand-gold)] to-[var(--brand-gold-light)] text-[var(--brand-navy)] text-xs font-bold uppercase tracking-wider hover:shadow-lg hover:shadow-[var(--brand-gold)]/20 transition-all cursor-pointer"
-                            >
-                                Show Offer
-                            </button>
+                            <div className="relative mt-4 space-y-2">
+                                <button
+                                    type="button"
+                                    onClick={() => setShowClaimModal(true)}
+                                    className="w-full py-2.5 rounded-xl bg-gradient-to-r from-[var(--brand-gold)] to-[var(--brand-gold-light)] text-[var(--brand-navy)] text-xs font-bold uppercase tracking-wider hover:shadow-lg hover:shadow-[var(--brand-gold)]/20 transition-all cursor-pointer"
+                                >
+                                    Claim &amp; Log Battery
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setShowPopup(true)}
+                                    className="w-full py-1.5 rounded-lg text-[var(--brand-slate)] hover:text-white text-[11px] font-medium transition-colors cursor-pointer"
+                                >
+                                    Show Offer
+                                </button>
+                            </div>
                         </Card>
                     </div>
                 )}
@@ -203,14 +259,44 @@ export default function RewardOfferSection({ customerId, rewards }: RewardOfferS
                         </p>
                         <p className="text-sm text-[var(--brand-slate)] mb-6">
                             Show this screen at Right Time to claim your ${REWARD_DISCOUNT_AMOUNT} off offer.
-                            Once you scan your 5th battery receipt, your points will automatically reset to 0.
+                            Once you log your 5th battery (no receipt needed), your points will automatically reset to 0.
                         </p>
 
-                        <Button onClick={handleDismissPopup} className="w-full" size="lg">
-                            Got It!
-                        </Button>
+                        <div className="space-y-2.5">
+                            <Button
+                                onClick={() => {
+                                    handleDismissPopup();
+                                    setShowClaimModal(true);
+                                }}
+                                className="w-full"
+                                size="lg"
+                            >
+                                Claim &amp; Log 5th Battery
+                            </Button>
+                            <Button
+                                variant="ghost"
+                                onClick={handleDismissPopup}
+                                className="w-full"
+                                size="sm"
+                            >
+                                Got It, Later
+                            </Button>
+                        </div>
                     </div>
                 </div>
+            )}
+
+            {/* Customer Manual Reward Claim Modal */}
+            {showClaimModal && (
+                <RewardClaimModal
+                    title={`Claim $${REWARD_DISCOUNT_AMOUNT} Off Battery`}
+                    subtitle="No receipt needed — enter your watch details to start its 12-month warranty and reset points to 0/4."
+                    submitLabel="Save & Reset to 0"
+                    previousWatches={previousWatches}
+                    allowOptionalPhoto
+                    onSubmit={handleClaimSubmit}
+                    onClose={() => setShowClaimModal(false)}
+                />
             )}
         </>
     );
